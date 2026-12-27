@@ -1,7 +1,10 @@
-import { ROUTES_AREA, SIDEBAR_NAV_AREA } from '@hermes/plugin-sdk'
+import * as sdk from '@hermes/plugin-sdk'
 import { jsx, jsxs } from 'react/jsx-runtime'
 
+const { ROUTES_AREA, SIDEBAR_NAV_AREA } = sdk
+
 const ID = 'hermes-desktop-packs'
+const supportsThemeSdk = typeof sdk.requestTheme === 'function' && typeof sdk.THEMES_AREA === 'string'
 
 // Generated from BChop's Hermes Skins Pack. These are full DesktopTheme maps,
 // not the basic backend skin conversion. Every mapped app surface comes from
@@ -2059,12 +2062,12 @@ function applySemanticPalette() {
   root.dataset.hermesPacksOwned = '1'
 }
 
-function watchActivePack() {
-  // Migrate: if the app is stuck on a plain skin that has a pack, swap to the pack
-  // once, then let the normal picker take over from here.
+function watchActivePack(ctx) {
+  // Preserve the boot-time migration on legacy hosts. On current SDK hosts,
+  // keep the user's selected skin until they explicitly choose a pack.
   const activeName = document.documentElement.dataset.hermesTheme || ''
   const matchingPack = fullThemes.find(candidate => candidate.name === `pack-${activeName}`)
-  if (matchingPack && window.localStorage.getItem('hermes-desktop-theme-v2') !== matchingPack.name) {
+  if (!supportsThemeSdk && matchingPack && window.localStorage.getItem('hermes-desktop-theme-v2') !== matchingPack.name) {
     window.localStorage.setItem('hermes-desktop-theme-v2', matchingPack.name)
     window.location.reload()
     return
@@ -2072,6 +2075,14 @@ function watchActivePack() {
   applySemanticPalette()
   const observer = new MutationObserver(applySemanticPalette)
   observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-hermes-theme', 'class'] })
+  ctx.onDispose?.(() => {
+    observer.disconnect()
+    const root = document.documentElement
+    if (root.dataset.hermesPacksOwned === '1') {
+      for (const key of ['--ui-cyan','--ui-blue','--ui-green','--ui-yellow','--ui-orange','--ui-red','--ui-purple','--ui-warm','--ui-selection-background']) root.style.removeProperty(key)
+      delete root.dataset.hermesPacksOwned
+    }
+  })
 }
 
 const packs = fullThemes.map(theme => ({
@@ -2107,6 +2118,12 @@ function installPackThemes() {
 }
 
 function applyPack(pack) {
+  // Current SDK selects the live profile's theme and persists through the host.
+  // Keep the legacy path only on older hosts that do not expose that SDK.
+  if (supportsThemeSdk) {
+    if (!sdk.requestTheme(pack.theme)) sdk.host?.notifyError?.('Pack is unavailable. Reload desktop plugins and try again.')
+    return
+  }
   // One picker. Install themes into the user-themes store, point the active
   // theme at the pack, reload. Boot-time paint resolves it on the first frame.
   installPackThemes()
@@ -2121,7 +2138,7 @@ function PackTile({ pack }) {
     className: 'rounded-xl border p-3 text-left transition hover:-translate-y-0.5 hover:shadow-lg',
     style: { borderColor: pack.colors[2], background: pack.colors[0], color: '#f7f7f7' },
     children: [
-      jsx('div', { className: 'mb-3 flex h-12 overflow-hidden rounded-lg', children: pack.colors.map(color => jsx('span', { className: 'h-full flex-1', style: { backgroundColor: color } }, color)) }),
+      jsx('div', { className: 'mb-3 flex h-12 overflow-hidden rounded-lg', children: pack.colors.map((color, index) => jsx('span', { className: 'h-full flex-1', style: { backgroundColor: color } }, index)) }),
       jsx('span', { className: 'block truncate text-sm font-semibold', children: pack.name }),
       jsx('span', { className: 'mt-1 block truncate text-xs opacity-75', children: pack.mood })
     ]
@@ -2146,8 +2163,14 @@ export default {
   description: 'Full Hermes Desktop palette packs generated from BChop’s Hermes Skins Pack.',
   defaultEnabled: true,
   register(ctx) {
-    installPackThemes()
-    watchActivePack()
+    if (supportsThemeSdk) {
+      ctx.registerMany(fullThemes.map(theme => ({
+        id: theme.name, area: sdk.THEMES_AREA, data: theme
+      })))
+    } else {
+      installPackThemes()
+    }
+    watchActivePack(ctx)
     ctx.registerMany([
       { id: 'page', area: ROUTES_AREA, data: { path: '/packs' }, title: 'Packs', render: () => jsx(PackPage, {}) },
       { id: 'nav', area: SIDEBAR_NAV_AREA, order: 57, data: { path: '/packs', label: 'Packs', codicon: 'package' } }

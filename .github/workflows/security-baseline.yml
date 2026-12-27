@@ -49,6 +49,7 @@ jobs:
           python scripts/generate_packs.py --check
           python -m py_compile scripts/generate_packs.py tests/test_plugin.py
           node --check desktop-plugin/hermes-desktop-packs/plugin.js
+          node --test tests/test_theme_selection.mjs
 
       - name: Block obvious secret files
         working-directory: hermes-desktop-packs
