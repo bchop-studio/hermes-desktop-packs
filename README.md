@@ -17,13 +17,17 @@ A regular skin changes the CLI and TUI, and nudges the desktop with a basic colo
 
 2. In Hermes Desktop, press `Ctrl + K` (or `Cmd + K`) and run **Reload desktop plugins**.
 
-3. Open **Packs** in the left sidebar and click a pack. The app applies it and reloads.
+3. Open **Packs** in the left sidebar and click a pack. Current SDK hosts apply it through Hermes' theme-selection API; older hosts reload to apply it.
 
-The packs also appear in **Appearance** as user themes, so the choice survives restarts.
+On current SDK hosts the packs are registered through the supported theme contribution API. On older hosts they still appear in **Appearance** as user themes.
+
+### Gateway Webapp (experimental)
+
+Hermes v1.1.1 deprecates the standalone dashboard in favor of the gateway Webapp, which uses the Desktop Plugin SDK. This update prepares the packs for that transition; theme selection and profile persistence were tested against the v1.1.1 renderer, but full browser-to-gateway compatibility has not yet been verified. The old dashboard YAML themes remain in [Hermes Web Themes](https://github.com/bchop-studio/hermes-web-themes).
 
 ## Scope
 
-These packs change Hermes Desktop only. They never touch your operating system, wallpaper, cursor, icons, registry, or terminal settings.
+These packs change only Hermes's UI palette. They never touch your operating system, wallpaper, cursor, icons, registry, or terminal settings.
 
 ## Source
 
@@ -37,6 +41,7 @@ Browse the full list with contrast ratios in [themes/](themes/).
 - `themes/README.md`, all 101 packs with mode and WCAG contrast
 - `scripts/generate_packs.py`, the repeatable source-to-Desktop generator
 - `tests/test_plugin.py`, the contract every pack must pass
+- `tests/test_theme_selection.mjs`, SDK and legacy picker behavior tests
 - `VERSION`, current pack version
 - `CONTRIBUTING.md`, how to add or fix a pack
 - `LICENSE`, MIT
@@ -46,6 +51,7 @@ Browse the full list with contrast ratios in [themes/](themes/).
 ```bash
 python3 tests/test_plugin.py
 python3 scripts/generate_packs.py --check
+node --test tests/test_theme_selection.mjs
 ```
 
 Checks every pack against its source skin, the compact grid, the scoped semantic layer, and confirms no OS-level controls exist.

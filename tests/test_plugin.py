@@ -44,11 +44,13 @@ def test_plugin_registers_full_desktop_packs_from_every_bchop_skin():
     assert "theme.darkcolors = theme.colors" in plugin
     assert "theme.colors.midground =" not in plugin
 
-    # Packs register as USER themes (boot-resolvable), not contributed THEMES_AREA.
+    # Older hosts register boot-resolvable user themes; SDK-ready hosts use the
+    # supported theme contribution and request API instead.
     assert "'hermes-desktop-user-themes-v1'" in plugin
     assert "'hermes-desktop-theme-v2'" in plugin
     assert "installpackthemes()" in plugin
-    assert "area: themes_area" not in plugin
+    assert "area: sdk.themes_area" in plugin
+    assert "sdk.requesttheme(pack.theme)" in plugin
 
     # Semantic layer is scoped to active packs and cleans up after itself.
     assert "mutationobserver" in plugin
